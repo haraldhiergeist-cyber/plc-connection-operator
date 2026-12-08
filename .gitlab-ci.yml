@@ -29,29 +29,26 @@ test:
 
 publish_image:
   stage: publish
+  
   script:
-    - |
-      set -eu
+  - |
+    set -eu
 
-      : "${HARBOR_REGISTRY:?HARBOR_REGISTRY fehlt}"
-      : "${HARBOR_PROJECT:?HARBOR_PROJECT fehlt}"
-      : "${HARBOR_ROBOT_USERNAME:?HARBOR_ROBOT_USERNAME fehlt}"
-      : "${HARBOR_ROBOT_PASSWORD:?HARBOR_ROBOT_PASSWORD fehlt}"
+    : "${HARBOR_HOST:?HARBOR_HOST fehlt}"
+    : "${HARBOR_PROJECT:?HARBOR_PROJECT fehlt}"
+    : "${HARBOR_USERNAME:?HARBOR_USERNAME fehlt}"
+    : "${HARBOR_PASSWORD:?HARBOR_PASSWORD fehlt}"
 
-      export QUARKUS_CONTAINER_IMAGE_BUILD=true
-      export QUARKUS_CONTAINER_IMAGE_PUSH=true
-      export QUARKUS_CONTAINER_IMAGE_REGISTRY="$HARBOR_REGISTRY"
-      export QUARKUS_CONTAINER_IMAGE_GROUP="$HARBOR_PROJECT"
-      export QUARKUS_CONTAINER_IMAGE_NAME="plc-connection-operator"
-      export QUARKUS_CONTAINER_IMAGE_TAG="$CI_COMMIT_SHORT_SHA"
-      export QUARKUS_CONTAINER_IMAGE_USERNAME="$HARBOR_ROBOT_USERNAME"
-      export QUARKUS_CONTAINER_IMAGE_PASSWORD="$HARBOR_ROBOT_PASSWORD"
+    export QUARKUS_CONTAINER_IMAGE_BUILD=true
+    export QUARKUS_CONTAINER_IMAGE_PUSH=true
+    export QUARKUS_CONTAINER_IMAGE_REGISTRY="$HARBOR_HOST"
+    export QUARKUS_CONTAINER_IMAGE_GROUP="$HARBOR_PROJECT"
+    export QUARKUS_CONTAINER_IMAGE_NAME="plc-connection-operator"
+    export QUARKUS_CONTAINER_IMAGE_TAG="$CI_COMMIT_SHORT_SHA"
+    export QUARKUS_CONTAINER_IMAGE_USERNAME="$HARBOR_USERNAME"
+    export QUARKUS_CONTAINER_IMAGE_PASSWORD="$HARBOR_PASSWORD"
 
-      echo "Building image for Harbor registry..."
+    mvn --batch-mode --no-transfer-progress \
+      -DskipTests package
 
-      mvn --batch-mode --no-transfer-progress \
-        -DskipTests package
-
-      echo "Image successfully pushed"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    echo "Container image published successfully"
