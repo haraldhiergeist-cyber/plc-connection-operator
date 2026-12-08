@@ -26,20 +26,32 @@ test:
         - target/failsafe-reports/TEST-*.xml
     expire_in: 1 week
 
+
 publish_image:
   stage: publish
-  variables:
-    QUARKUS_CONTAINER_IMAGE_BUILD: "true"
-    QUARKUS_CONTAINER_IMAGE_PUSH: "true"
-    QUARKUS_CONTAINER_IMAGE_REGISTRY: "$HARBOR_REGISTRY"
-    QUARKUS_CONTAINER_IMAGE_GROUP: "$HARBOR_PROJECT"
-    QUARKUS_CONTAINER_IMAGE_NAME: "plc-connection-operator"
-    QUARKUS_CONTAINER_IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
-    QUARKUS_CONTAINER_IMAGE_USERNAME: "$HARBOR_ROBOT_USERNAME"
-    QUARKUS_CONTAINER_IMAGE_PASSWORD: "$HARBOR_ROBOT_PASSWORD"
   script:
-    - test -n "$HARBOR_REGISTRY" && test -n "$HARBOR_PROJECT" && test -n "$HARBOR_ROBOT_USERNAME" && test -n "$HARBOR_ROBOT_PASSWORD"
-    - mvn --batch-mode --no-transfer-progress -DskipTests package
-    - echo "Image pushed to ${HARBOR_REGISTRY}/${HARBOR_PROJECT}/plc-connection-operator:${CI_COMMIT_SHORT_SHA}"
+    - |
+      set -eu
+
+      : "${HARBOR_REGISTRY:?HARBOR_REGISTRY fehlt}"
+      : "${HARBOR_PROJECT:?HARBOR_PROJECT fehlt}"
+      : "${HARBOR_ROBOT_USERNAME:?HARBOR_ROBOT_USERNAME fehlt}"
+      : "${HARBOR_ROBOT_PASSWORD:?HARBOR_ROBOT_PASSWORD fehlt}"
+
+      export QUARKUS_CONTAINER_IMAGE_BUILD=true
+      export QUARKUS_CONTAINER_IMAGE_PUSH=true
+      export QUARKUS_CONTAINER_IMAGE_REGISTRY="$HARBOR_REGISTRY"
+      export QUARKUS_CONTAINER_IMAGE_GROUP="$HARBOR_PROJECT"
+      export QUARKUS_CONTAINER_IMAGE_NAME="plc-connection-operator"
+      export QUARKUS_CONTAINER_IMAGE_TAG="$CI_COMMIT_SHORT_SHA"
+      export QUARKUS_CONTAINER_IMAGE_USERNAME="$HARBOR_ROBOT_USERNAME"
+      export QUARKUS_CONTAINER_IMAGE_PASSWORD="$HARBOR_ROBOT_PASSWORD"
+
+      echo "Building image for Harbor registry..."
+
+      mvn --batch-mode --no-transfer-progress \
+        -DskipTests package
+
+      echo "Image successfully pushed"
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
