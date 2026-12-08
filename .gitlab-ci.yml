@@ -8,6 +8,8 @@ default:
     key: "maven-${CI_PROJECT_ID}"
     paths:
       - .m2/repository/
+  tags:
+    - kubernetes
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
