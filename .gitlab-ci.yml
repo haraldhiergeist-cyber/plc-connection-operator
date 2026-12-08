@@ -1,6 +1,7 @@
 stages:
   - test
   - publish
+  - update-infra
 
 default:
   image: maven:3.9-eclipse-temurin-21
@@ -41,5 +42,57 @@ publish_image:
     - test -n "$HARBOR_REGISTRY" && test -n "$HARBOR_PROJECT" && test -n "$HARBOR_ROBOT_USERNAME" && test -n "$HARBOR_ROBOT_PASSWORD"
     - mvn --batch-mode --no-transfer-progress -DskipTests package
     - echo "Image pushed to ${HARBOR_REGISTRY}/${HARBOR_PROJECT}/plc-connection-operator:${CI_COMMIT_SHORT_SHA}"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+update_infra:
+  stage: update-infra
+  image: alpine:3.22
+  needs:
+    - job: publish_image
+  resource_group: industrial-quarkus-infra
+  variables:
+    INFRA_PROJECT_PATH: harald-lab/industrial-data-platform-quarkus-infra
+    INFRA_BRANCH: main
+    INFRA_APP_PATH: api/plc-connection-operator/overlays/dev
+  before_script:
+    - apk add --no-cache git yq-go ca-certificates
+    - git config --global user.name 'sharvester-gitlab-ci'
+    - git config --global user.email "gitlab-ci@${CI_SERVER_HOST}"
+  script:
+    - |
+      set -eu
+      : "${INFRA_REPO_TOKEN:?INFRA_REPO_TOKEN fehlt}"
+      : "${HARBOR_HOST:?HARBOR_HOST fehlt}"
+      : "${HARBOR_PROJECT:?HARBOR_PROJECT fehlt}"
+      : "${CI_COMMIT_SHORT_SHA:?CI_COMMIT_SHORT_SHA fehlt}"
+      case "$CI_SERVER_URL" in
+        https://*) ;;
+        *) echo 'GitLab muss per HTTPS erreichbar sein' >&2; exit 1 ;;
+      esac
+
+      IMAGE_NAME="${HARBOR_HOST}/${HARBOR_PROJECT}/plc-connection-operator"
+      IMAGE_TAG="$CI_COMMIT_SHORT_SHA"
+      export IMAGE_NAME IMAGE_TAG
+      INFRA_URL="${CI_SERVER_URL}/${INFRA_PROJECT_PATH}.git"
+      AUTH="$(printf 'oauth2:%s' "$INFRA_REPO_TOKEN" | base64 | tr -d '\n')"
+
+      git -c "http.extraHeader=Authorization: Basic ${AUTH}" \
+        clone --branch "$INFRA_BRANCH" "$INFRA_URL" infra
+      cd infra
+      FILE="${INFRA_APP_PATH}/kustomization.yaml"
+      test -f "$FILE" || { echo "Datei nicht gefunden: $FILE" >&2; exit 1; }
+      yq -e '.images[] | select(.name == strenv(IMAGE_NAME))' "$FILE" >/dev/null || {
+        echo "Image-Name ${IMAGE_NAME} fehlt in ${FILE}; HARBOR_PROJECT/HOST prüfen" >&2
+        exit 1
+      }
+      yq -i '(.images[] | select(.name == strenv(IMAGE_NAME)).newTag) = strenv(IMAGE_TAG)' "$FILE"
+      git add "$FILE"
+      if git diff --cached --quiet; then
+        echo "Image-Tag ist bereits aktuell: $IMAGE_TAG"
+      else
+        git commit -m "deploy(plc-connection-operator): ${IMAGE_TAG} [skip ci]"
+        git -c "http.extraHeader=Authorization: Basic ${AUTH}" push origin "$INFRA_BRANCH"
+      fi
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
