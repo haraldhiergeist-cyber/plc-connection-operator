@@ -1,7 +1,7 @@
 stages:
   - test
   - publish
-  - update_infra
+  - update-infra
 
 default:
   image: maven:3.9-eclipse-temurin-21
