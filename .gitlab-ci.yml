@@ -30,7 +30,8 @@ test:
 
 publish_image:
   stage: publish
-  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   script:
   - |
     set -eu
