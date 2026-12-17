@@ -1,5 +1,6 @@
 stages:
   - test
+  - build
   - publish
   - update-infra
 
@@ -25,6 +26,18 @@ test:
       junit:
         - target/surefire-reports/TEST-*.xml
         - target/failsafe-reports/TEST-*.xml
+    expire_in: 1 week
+
+
+# Builds an application artifact on every branch without requiring Harbor credentials.
+# The container image is only built and pushed in publish_image on main.
+build:
+  stage: build
+  script:
+    - mvn --batch-mode --no-transfer-progress -DskipTests package
+  artifacts:
+    paths:
+      - target/quarkus-app/
     expire_in: 1 week
 
 
