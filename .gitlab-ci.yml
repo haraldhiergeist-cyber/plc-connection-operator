@@ -1,5 +1,6 @@
 stages:
   - test
+  - build
   - publish
   - update-infra
 
@@ -28,9 +29,22 @@ test:
     expire_in: 1 week
 
 
+# Builds an application artifact on every branch without requiring Harbor credentials.
+# The container image is only built and pushed in publish_image on main.
+build:
+  stage: build
+  script:
+    - mvn --batch-mode --no-transfer-progress -DskipTests package
+  artifacts:
+    paths:
+      - target/quarkus-app/
+    expire_in: 1 week
+
+
 publish_image:
   stage: publish
-  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   script:
   - |
     set -eu
