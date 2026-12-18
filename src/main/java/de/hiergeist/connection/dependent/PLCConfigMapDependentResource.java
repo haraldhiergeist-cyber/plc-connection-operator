@@ -54,6 +54,7 @@ public class PLCConfigMapDependentResource
 
         // Use explicit JSON property names: the Go collector rejects unknown keys.
         Map<String, Object> document = new LinkedHashMap<>();
+        document.put("active", spec.isActive());
         document.put("source", spec.getSource());
         document.put("connectionString", spec.getConnectionString());
         document.put("pollInterval", spec.getPollInterval());

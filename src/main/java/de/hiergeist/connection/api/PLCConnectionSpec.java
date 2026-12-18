@@ -6,12 +6,23 @@ import java.util.List;
 
 public class PLCConnectionSpec {
 
+    /** Requested PLC connectivity; the collector pod remains running if false. */
+    private boolean active = true;
+
     private String source;
     private String connectionString;
     private String pollInterval = "1s";
     private String readTimeout = "5s";
     private String vectorURL;
     private List<Tag> tags = new ArrayList<>();
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
 
     public String getSource() {
         return source;

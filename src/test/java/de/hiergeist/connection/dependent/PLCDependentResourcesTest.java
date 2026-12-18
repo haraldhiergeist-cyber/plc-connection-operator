@@ -2,8 +2,8 @@ package de.hiergeist.connection.dependent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
@@ -46,6 +46,7 @@ class PLCDependentResourcesTest {
         assertEquals("industrial-quarkus", cm.getMetadata().getNamespace());
         JsonNode cfg = JSON.readTree(cm.getData().get("collector.json"));
         assertEquals("demo", cfg.get("source").asText());
+        assertTrue(cfg.get("active").asBoolean());
         assertEquals("1s", cfg.get("pollInterval").asText());
         assertEquals("s7://192.0.2.10?controller-type=S7_300",
                 cfg.get("connectionString").asText());
@@ -76,17 +77,41 @@ class PLCDependentResourcesTest {
     }
 
     @Test
-    void changingConnectionDataChangesPodTemplateHash() {
+    void disablingConnectionOnlyChangesCollectorConfig() throws Exception {
         var connection = sampleConnection();
-        String original = PLCDeploymentDependentResource.buildDesired(
-                connection, "collector:latest", null)
-                .getSpec().getTemplate().getMetadata().getAnnotations()
-                .get("plc.hiergeist.de/config-sha256");
+        var originalDeployment = PLCDeploymentDependentResource.buildDesired(
+                connection, "collector:latest", null);
+        connection.getSpec().setActive(false);
+        var config = JSON.readTree(PLCConfigMapDependentResource.configJson(connection));
+        assertFalse(config.get("active").asBoolean());
+        assertEquals(1, PLCDeploymentDependentResource.buildDesired(
+                connection, "collector:latest", null).getSpec().getReplicas());
+        assertEquals(originalDeployment.getSpec().getTemplate(),
+                PLCDeploymentDependentResource.buildDesired(
+                        connection, "collector:latest", null).getSpec().getTemplate());
+    }
+
+    @Test
+    void changingTagsAndConnectionStringDoesNotChangePodTemplate() throws Exception {
+        var connection = sampleConnection();
+        var originalDeployment = PLCDeploymentDependentResource.buildDesired(
+                connection, "collector:latest", null);
+        var originalConfig = PLCConfigMapDependentResource.configJson(connection);
+
+        connection.getSpec().setConnectionString("s7://192.0.2.11?controller-type=S7_300");
+        connection.getSpec().getTags().get(0).setAddress("%DB90.DBW2:INT");
         connection.getSpec().setPollInterval("2s");
-        String modified = PLCDeploymentDependentResource.buildDesired(
-                connection, "collector:latest", null)
-                .getSpec().getTemplate().getMetadata().getAnnotations()
-                .get("plc.hiergeist.de/config-sha256");
-        assertNotEquals(original, modified);
+
+        var updatedConfig = PLCConfigMapDependentResource.configJson(connection);
+        assertFalse(originalConfig.equals(updatedConfig));
+        var parsed = JSON.readTree(updatedConfig);
+        assertEquals("s7://192.0.2.11?controller-type=S7_300",
+                parsed.get("connectionString").asText());
+        assertEquals("%DB90.DBW2:INT", parsed.get("tags").get(0).get("address").asText());
+        assertEquals("2s", parsed.get("pollInterval").asText());
+        var updatedDeployment = PLCDeploymentDependentResource.buildDesired(
+                connection, "collector:latest", null);
+        assertEquals(originalDeployment.getSpec().getTemplate(),
+                updatedDeployment.getSpec().getTemplate());
     }
 }
