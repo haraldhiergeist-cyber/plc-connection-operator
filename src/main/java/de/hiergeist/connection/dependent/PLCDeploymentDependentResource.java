@@ -1,9 +1,5 @@
 package de.hiergeist.connection.dependent;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 
@@ -45,8 +41,6 @@ public class PLCDeploymentDependentResource
         String name = connection.getMetadata().getName();
         String namespace = connection.getMetadata().getNamespace();
         Map<String, String> labels = Map.of("plc.hiergeist.de/connection", name);
-
-        String configHash = sha256(PLCConfigMapDependentResource.configJson(connection));
 
         var container = new ContainerBuilder()
                 .withName("plc-collector")
@@ -107,7 +101,6 @@ public class PLCDeploymentDependentResource
                     .withNewTemplate()
                         .withNewMetadata()
                             .addToLabels(labels)
-                            .addToAnnotations("plc.hiergeist.de/config-sha256", configHash)
                         .endMetadata()
                         .withSpec(podSpec.build())
                     .endTemplate()
@@ -115,13 +108,4 @@ public class PLCDeploymentDependentResource
                 .build();
     }
 
-    private static String sha256(String value) {
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256")
-                            .digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
-        }
-    }
 }
